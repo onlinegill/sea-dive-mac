@@ -1,0 +1,868 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live tuning · SeaDive</title>
+<style>
+:root{color-scheme:dark;--ink:#eef2f2;--quiet:#a5afb5;--border:#30363c;--panel:#181c20;--green:#65e8b1;--warm:#ffca78;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#0e1114;color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+button,input{font:inherit;color:inherit;accent-color:var(--green)}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #394148;border-radius:8px;background:#22282e;padding:8px 12px;font-size:13px;font-weight:550;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s}
+button:hover{background:#30373d;border-color:#555f66}
+button:focus-visible,input:focus-visible{outline:2px solid var(--green);outline-offset:4px}
+button svg,.status svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+button.ghost{background:none;border-color:transparent;color:#c0c8ce;padding-inline:7px}
+button.ghost:hover{background:#262d32;color:var(--ink)}
+button.accent{background:var(--green);border-color:transparent;color:#0c2b20}
+button.accent:hover{background:#8ef5cd}
+[hidden]{display:none!important}
+h1,h2,p{margin:0}h2{font-size:17px;font-weight:600;letter-spacing:-.025em}
+.container{width:min(1220px,94%);margin:auto}
+header{background:#121619;border-bottom:1px solid #262d32}
+.flex{display:flex;align-items:center;gap:12px}
+.split{justify-content:space-between}
+.top{min-height:78px;flex-wrap:wrap;padding:14px 0}
+.brand{font-size:21px;font-weight:670;letter-spacing:-.04em}
+.brand svg{height:34px;width:34px}
+h1{font-size:19px;letter-spacing:-.025em;font-weight:500;color:#d2d9de}
+.divider{height:23px;width:1px;transform:rotate(18deg);background:#434d54;margin:0 5px}
+.status{font-size:13px;color:var(--quiet);gap:9px}
+.status b{font-weight:550;color:var(--green)}
+.dot{width:7px;height:7px;display:inline-block;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px #65e8b114}
+main{padding:24px 0 32px}
+.grid{display:grid;grid-template-columns:minmax(0,1.87fr) minmax(332px,1fr);gap:20px}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:16px;min-width:0}
+.preview{padding:0 18px 14px}
+.bar{min-height:67px;gap:8px}
+.source{min-width:0;gap:9px}
+#source{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550}
+.source svg{width:18px;height:18px;color:var(--green);flex-shrink:0}
+.canvas{position:relative;border-radius:10px;border:1px solid var(--border);overflow:hidden;background:#101417}
+#overlay{position:absolute;inset:0;pointer-events:none}
+#guide[aria-pressed=true]{background:#18372e;color:#8bf4c9;border-color:#28624d}
+#guide span{background:#4d575f;width:23px;height:13px;border-radius:9px;padding:2px}
+#guide span:before{content:"";display:block;width:9px;height:9px;background:#effff8;border-radius:50%}
+#guide[aria-pressed=true] span{background:var(--green)}
+#guide[aria-pressed=true] span:before{margin-left:auto;background:#102c23}
+#guideBar{min-height:44px;margin-top:9px;padding:4px 8px 4px 12px;border-radius:8px;background:#111b1b;border:1px solid #273b36;gap:9px;font-size:12px}
+#guideBar b{color:var(--green);font-weight:550;white-space:nowrap}
+#guideBar svg{flex:none}
+#guideText{color:#c2d0cd}
+#cue{color:var(--green);margin-left:auto;padding:4px 6px;font-size:12px}
+.preview.tracking{border-color:#3b715d;box-shadow:0 0 24px #3fe2a311}
+.tracking #guideBar{background:#152a25;border-color:#2a5244}
+@media(max-width:610px){
+  #guideBar{display:grid;grid-template-columns:1fr auto;gap:1px 6px;padding-block:6px}
+  #guideBar>svg{display:none}
+  #cue{grid-column:2;grid-row:1/3}
+  #guideText{grid-column:1}
+  .preview .bar .flex{gap:5px}
+  #guide{padding-inline:6px}
+  #guide svg{display:none}
+}
+canvas{display:block;width:100%;height:auto}
+.playback{gap:7px;min-height:62px}
+#play{width:35px;height:35px;padding:0;border-radius:50%}
+#play svg{fill:currentColor;stroke:none;width:17px;height:17px}
+#replay{padding:7px}
+#clock{font:12px var(--mono);color:#c1cdd0;white-space:nowrap}
+.tabs{border:1px solid var(--border);border-radius:8px;background:#101417;gap:0;padding:3px}
+.tabs button{background:transparent;border:0;border-radius:5px;font-size:12px;color:var(--quiet);padding:5px 10px}
+.tabs button:hover{color:white}
+.tabs [aria-pressed=true]{background:#213b33;color:var(--green)}
+.legends{color:#b7c4c8;font-size:12px;gap:17px;flex-wrap:wrap;padding-top:10px}
+.legends span{display:flex;gap:6px;align-items:center}
+#clipInfo{margin-left:auto;font:12px var(--mono);white-space:nowrap;color:#c1cdd0}
+.legends i{width:9px;height:9px;border-radius:2px;display:inline-block}
+.settings{padding:0 23px 20px;display:flex;flex-direction:column}
+.controls{flex:1;display:grid;grid-template-rows:repeat(4,1fr)}
+.control{border-top:1px solid var(--border);display:flex;flex-direction:column;justify-content:center;padding:14px 0}
+.control label{font-size:14px;font-weight:550}
+.control output{font:600 14px var(--mono);color:var(--green)}
+.control p,.muted{font-size:13px;color:var(--quiet)}
+.control p{margin:5px 0 8px}
+input[type=range]{margin:0;padding:0;width:100%;height:25px;appearance:none;-webkit-appearance:none;background:transparent;cursor:pointer;border-radius:5px}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:6px;background:linear-gradient(to right,var(--green) var(--fill),#39434a var(--fill))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:#9dffda;box-shadow:0 0 0 3px #13392c;margin-top:-5px}
+input[type=range]::-moz-range-track{height:5px;border-radius:6px;background:#39434a}
+input[type=range]::-moz-range-progress{background:var(--green);height:5px;border-radius:6px}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:#9dffda;border:none}
+.scale{font:11px var(--mono);color:var(--quiet)}
+#scrub{flex:1;min-width:32px;margin:0 8px}
+#scrub::-webkit-slider-runnable-track{height:3px}
+#scrub::-webkit-slider-thumb{width:11px;height:11px;margin-top:-4px;box-shadow:none}
+#hint{padding:11px 13px;font-size:13px;background:#142a24;border:1px solid #234137;border-radius:9px;color:#a3e8cb}
+#hint.warn,#error{color:var(--warm);background:#32291c;border-color:#51422b}
+#error{padding:8px;border-radius:6px;margin:0 0 10px}
+.compare{margin-top:20px;padding:19px 22px 16px}
+.compare h2{margin-bottom:4px}
+.compare .flex{flex-wrap:wrap;gap:9px}
+table{margin-top:15px;width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
+th,td{border-top:1px solid var(--border);padding:12px 7px}
+th{font-weight:500;color:var(--quiet);font-size:12px}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+td{font:14px var(--mono)}
+td:first-child{font:550 14px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+.badge{display:inline-grid;place-items:center;width:23px;height:23px;margin-right:8px;border-radius:6px;font:600 13px var(--mono);background:#31383e;color:#d2dade}
+#current .badge{color:var(--green);background:#17392d}
+#current td{color:#a3f3d1}
+details{border-top:1px solid var(--border);padding-top:12px}
+summary{cursor:pointer;color:#c5cfd5;font-size:13px}
+details p{margin-top:8px;color:var(--quiet);max-width:92ch;font-size:13px}
+#notice{font-size:13px;color:var(--green)}
+@media(max-width:1190px){#clipInfo{width:100%;margin:0}}
+@media(max-width:990px){.grid{grid-template-columns:1fr}.container{max-width:790px}.controls{grid-template-columns:1fr 1fr;grid-template-rows:auto;column-gap:25px}.settings{order:1}.compare{margin-top:18px}.status span:last-child{display:none}.preview{padding-bottom:16px}}
+@media(max-width:690px){.top{gap:10px}.top>div:nth-child(2){width:100%;justify-content:space-between}.status span:last-child{display:inline}.brand{font-size:19px}.brand svg{width:28px;height:28px}h1{font-size:17px}.container{width:95%}.settings,.compare{padding-inline:14px}.preview{padding-inline:10px}.controls{display:block}.bar{min-height:56px}.playback{flex-wrap:wrap;padding:9px 0}.tabs{margin-left:auto}.bar button{padding:7px 9px}.legends{gap:6px 13px;font-size:11px}main{padding-top:14px}.grid{gap:14px}.compare{margin-top:14px}.compare .flex{gap:10px}thead{display:none}table,tbody{display:block}tbody{display:grid;grid-template-columns:1fr 1fr}tr{display:block;min-width:0}td{display:block;padding:8px 0;text-align:left}td[data-label]:before{content:attr(data-label);display:block;color:var(--quiet);font:12px/1.8 Arial,sans-serif}.compare .muted{margin-top:7px}}
+@media(max-width:460px){.status span:last-child{display:none}.playback .tabs{width:100%}.tabs button{flex:1}.legends{font-size:11px}.source{font-size:13px}}
+@media(max-width:430px){
+  .preview:has(#demo[hidden]) .source::after{content:"Demo";font-weight:550}
+  .preview:has(#demo[hidden]) #source{display:none}
+  .preview:has(#demo:not([hidden])) .bar{flex-wrap:wrap;padding-block:9px}
+  .preview:has(#demo:not([hidden])) .source{width:100%}
+  #guideBar{min-height:64px}
+}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="container flex split top">
+    <div class="brand flex">
+      <svg viewBox="0 0 36 36" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="10" fill="#65e8b1"/><path d="m8 11 10 6 10-6M8 18l10 6 10-6" fill="none" stroke="#0d3126" stroke-width="3.5" stroke-linejoin="round"/></svg>
+      SeaDive <span class="divider"></span><h1>Live tuning</h1>
+    </div>
+    <div class="flex">
+      <div class="flex status"><i class="dot"></i><b>Local preview</b><span>· No model connected</span></div>
+      <button id="export"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Export JSON</button>
+    </div>
+  </div>
+</header>
+<main class="container">
+  <div class="grid">
+    <section class="panel preview" aria-label="Video replay">
+      <div class="flex split bar">
+        <div class="flex source">
+          <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8"/></svg>
+          <span id="source">Build pipeline · Demo</span>
+        </div>
+        <div class="flex">
+          <button id="guide" aria-pressed="true" aria-controls="guideBar overlay" title="Show scripted guidance for sampled warnings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 3 5 17 3.5-7.5L20 9zM13 13l7 7"/></svg>Guide<span></span></button>
+          <button id="demo" class="ghost" hidden>Use demo</button>
+          <button id="load"><svg viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>Load video</button>
+          <input type="file" id="file" accept="video/*" hidden>
+        </div>
+      </div>
+      <p role="alert" id="error" hidden></p>
+      <div class="canvas">
+        <canvas id="scene" width="960" height="480" aria-label="Preview of the captured frame or latest frame included in a model request"></canvas>
+        <canvas id="overlay" width="960" height="480" aria-hidden="true"></canvas>
+      </div>
+      <div class="flex" id="guideBar">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle id="pulse" cx="10" cy="10" r="8" stroke="#65e8b1" opacity=".4"/>
+          <circle cx="10" cy="10" r="4" fill="#65e8b1"/>
+        </svg>
+        <b>Scripted guide</b>
+        <span id="guideText" role="status"></span>
+        <button id="cue" class="ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 10 7-10 7zM19 5v14"/></svg><span>Show cue</span></button>
+      </div>
+      <div class="flex playback">
+        <button id="play" class="accent" aria-label="Pause"><svg viewBox="0 0 24 24"><path id="icon" d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button>
+        <button id="replay" class="ghost" aria-label="Replay from start" title="Replay from start"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg></button>
+        <span id="clock"></span>
+        <input type="range" min="0" max="12" step=".01" value="0" id="scrub" aria-label="Playback position">
+        <div class="tabs flex" role="group" aria-label="Preview frame">
+          <button id="captureView" aria-pressed="true">Capture</button>
+          <button id="sampleView" aria-pressed="false">Last sample</button>
+        </div>
+      </div>
+      <canvas id="timeline" width="960" height="92" aria-label="Timing of clip requests and retained frames over 12 seconds"></canvas>
+      <div class="legends flex">
+        <span id="warningKey"><i style="background:var(--warm)"></i>Warning</span>
+        <span><i style="background:var(--green);border-radius:50%"></i>Sample</span>
+        <span><i style="background:#29574b"></i>Last clip</span>
+        <span><i style="width:2px;background:#fff"></i>Playhead</span>
+        <span id="clipInfo"></span>
+      </div>
+    </section>
+    <section class="settings panel" aria-labelledby="settingsTitle">
+      <div class="bar flex split">
+        <h2 id="settingsTitle">Video settings</h2>
+        <button id="reset" class="ghost"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>Reset</button>
+      </div>
+      <div class="controls" id="controls"></div>
+      <p id="hint" role="status"></p>
+    </section>
+  </div>
+  <section class="panel compare" aria-labelledby="compareTitle">
+    <div class="flex split">
+      <div>
+        <h2 id="compareTitle">Compare profiles</h2>
+        <p id="comparison" class="muted"></p>
+      </div>
+      <div class="flex">
+        <span role="status" id="notice"></span>
+        <button id="restore">Restore A</button>
+        <button class="accent" id="save">Save current as A</button>
+      </div>
+    </div>
+    <table aria-label="Simulated timing for saved and current settings">
+      <thead><tr><th>Profile</th><th>Capture / model</th><th>Window / interval</th><th>Warnings sampled</th><th>Submitted frames</th><th>Mean wait</th></tr></thead>
+      <tbody><tr id="saved"></tr><tr id="current"></tr></tbody>
+    </table>
+    <details>
+      <summary>How the simulation works</summary>
+      <p>The preview runs in your browser. No model is connected, and video stays on this device. Export includes only the current settings. A starts at the defaults. Saving replaces A with the current settings in this browser.</p>
+      <p>Capture shows the latest source frame. Last sample holds the newest frame from the last scheduled clip. The timeline shows up to 12 seconds of activity. Local video seeking and playback depend on your browser and the source frame rate.</p>
+      <p>Guide is a scripted demo. It highlights a job only after a submitted clip contains a warning, even if that warning has already disappeared. The callout shows the sampled frame’s time. Try 4 FPS for model sampling to see both warnings at the default interval. The overlay is separate from the source frames and unavailable for imported videos.</p>
+      <p>Both profiles run against the same two warnings in the built-in replay. A warning counts once if a submitted frame contains it. Mean wait measures the time from a sampled warning’s onset to the first clip carrying it. Submitted frames per second estimates the work of sending full clips, counting repeats across overlapping windows. These are simulated times, excluding inference and network delays.</p>
+    </details>
+  </section>
+</main>
+<script id="timing-engine">
+(() => {
+  'use strict';
+  const duration = 12;
+  const events = [{ start: 2.14, end: 2.44 }, { start: 6.35, end: 6.75 }];
+
+  // The capture and sampling grids both start at zero. For each sample tick,
+  // pick the most recent source frame available then, never the nearest future one.
+  function clip(cfg, end, warm) {
+    const rate = Math.min(cfg.capture, cfg.model);
+    const left = end - cfg.window;
+    const first = Math.floor(left * rate) + 1;
+    const samples = [];
+    for (let i = warm ? first : Math.max(0, first); i <= Math.floor(end * rate); i++) {
+      const frame = Math.floor(i * cfg.capture / rate) / cfg.capture;
+      // (left, end] avoids counting the boundary twice in adjoining windows.
+      if (frame > left && frame <= end && frame !== samples[samples.length - 1]) {
+        samples.push(frame);
+      }
+    }
+    return samples;
+  }
+
+  function at(cfg, t) {
+    const now = Math.max(0, t);
+    const end = Math.min(now, Math.floor(now / cfg.interval) * cfg.interval);
+    return {
+      captureTime: Math.min(now, Math.floor(now * cfg.capture) / cfg.capture),
+      start: Math.max(0, end - cfg.window),
+      end,
+      samples: clip(cfg, end, false)
+    };
+  }
+
+  function analyze(cfg) {
+    const firstSeen = events.map(() => null);
+    let frames = 0;
+    let count = 0;
+    for (let i = 0; i * cfg.interval < duration; i++) {
+      const end = i * cfg.interval;
+      // Use full windows for the rate estimate. The pre-roll only adds
+      // negative timestamps, which cannot match either warning.
+      const samples = clip(cfg, end, true);
+      frames += samples.length;
+      count++;
+      events.forEach(({ start, end: stop }, index) => {
+        if (firstSeen[index] === null && samples.some(t => start <= t && t < stop)) {
+          firstSeen[index] = end - start;
+        }
+      });
+    }
+    const delays = firstSeen.filter(t => t !== null);
+    return {
+      hits: delays.length,
+      fps: frames / (count * cfg.interval),
+      delayMs: delays.length ? Math.round(1000 * delays.reduce((a, b) => a + b, 0) / delays.length) : null
+    };
+  }
+
+  window.Timing = { duration, events, analyze, at };
+})();
+</script>
+<script id="scene-engine">
+(() => {
+  'use strict';
+
+  const ink = '#f3f6fb', dim = '#adbac9', mint = '#5ce2b2', amber = '#ffbf58';
+  const fonts = '-apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+  const mono = '"SFMono-Regular", Menlo, Consolas, monospace';
+  const tau = Math.PI * 2;
+
+  function box(c, x, y, w, h, r, fill, edge) {
+    c.beginPath();
+    c.roundRect(x, y, w, h, r);
+    c.fillStyle = fill;
+    c.fill();
+    if (edge) {
+      c.strokeStyle = edge;
+      c.lineWidth = 2;
+      c.stroke();
+    }
+  }
+
+  function dot(c, x, y, radius, color) {
+    c.beginPath();
+    c.arc(x, y, radius, 0, tau);
+    c.fillStyle = color;
+    c.fill();
+  }
+
+  function label(c, text, x, y, size, color, weight = 500, align = 'left', face = fonts) {
+    c.fillStyle = color;
+    c.font = weight + ' ' + size + 'px ' + face;
+    c.textAlign = align;
+    c.textBaseline = 'middle';
+    c.fillText(text, x, y);
+  }
+
+  function icon(c, path, x, y, size, color) {
+    c.save();
+    c.translate(x, y);
+    c.scale(size / 24, size / 24);
+    c.lineCap = c.lineJoin = 'round';
+    c.lineWidth = 1.9;
+    c.strokeStyle = color;
+    c.stroke(new Path2D(path));
+    c.restore();
+  }
+
+  const branch = 'M6 3V16 M18 8Q18 14 12 14T6 17 M3 19a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M15 5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0';
+  const timer = 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M12 6V12L16 14';
+  const layers = 'M2 7L12 2L22 7L12 12Z M2 12L12 17L22 12 M2 17L12 22L22 17';
+  const flask = 'M9 3H15 M10 3V10L4 20Q4 21 5 21H19Q20 21 20 20L14 10V3 M8 14H16';
+  const alert = 'M10.5 4Q12 1.5 13.5 4L22 19Q23 21 20 21H4Q1 21 2 19Z M12 9V13 M12 17V17.1';
+
+  // Deterministic motion keeps each frame identical when pausing or seeking.
+  function load(t) {
+    return 0.52 + 0.15 * Math.sin(t * 4.6) + 0.12 * Math.cos(t * 11)
+      + 0.10 * Math.sin(t * 19) + 0.055 * Math.cos(t * 35);
+  }
+
+  function spark(c, x, y, t, color) {
+    const trace = new Path2D();
+    let tip;
+    for (let i = 0; i <= 64; i++) {
+      tip = y + 34 - 68 * load(t + (i - 64) / 15);
+      trace.lineTo(x + i * 3.3, tip);
+    }
+    const right = x + 64 * 3.3;
+    const shade = c.createLinearGradient(0, y - 32, 0, y + 34);
+    shade.addColorStop(0, color + '58');
+    shade.addColorStop(1, color + '00');
+    c.lineJoin = 'round';
+    c.lineWidth = 3;
+    c.strokeStyle = color;
+    c.stroke(trace);
+    trace.lineTo(right, y + 34);
+    trace.lineTo(x, y + 34);
+    c.fillStyle = shade;
+    c.fill(trace);
+    dot(c, right, tip, 10, color + '33');
+    dot(c, right, tip, 4.5, color);
+  }
+
+  function job(c, t, index, name, warning, percent) {
+    const event = window.Timing.events[index];
+    const hot = t >= event.start && t < event.end;
+    const y = 202 + index * 118;
+    const hue = hot ? amber : index ? '#b5a3ff' : '#7cc8ff';
+    box(c, 28, y - 51, 904, 102, 16, hot ? '#49341e' : '#202832', hot ? amber : '#313b47');
+    icon(c, index ? flask : layers, 48, y - 19, 38, hue);
+    label(c, name, 109, y - 14, 28, ink, 600);
+    box(c, 109, y + 14, 196, 9, 5, '#424d59');
+    box(c, 109, y + 14, 1.96 * percent, 9, 5, hue);
+    label(c, percent + '%', 378, y + 19, 22, hot ? '#ffdc9d' : dim, 500, 'right', mono);
+    spark(c, 422, y, t + 4 * index, hue);
+    box(c, 686, y - 26, 222, 52, 26, hot ? amber : '#163f39');
+    if (hot) {
+      icon(c, alert, 705, y - 14, 28, '#322005');
+      label(c, warning, 812, y + 1, 24, '#322005', 700, 'center');
+    } else {
+      c.beginPath();
+      c.arc(732, y, 11, t * 5, t * 5 + 4.7);
+      c.lineWidth = 4;
+      c.lineCap = 'round';
+      c.strokeStyle = mint;
+      c.stroke();
+      label(c, 'Running', 814, y + 1, 24, mint, 600, 'center');
+    }
+  }
+
+  function draw(canvas, t) {
+    const c = canvas.getContext('2d');
+    c.save();
+    c.setTransform(canvas.width / 960, 0, 0, canvas.height / 480, 0, 0);
+    c.fillStyle = '#151c24';
+    c.fillRect(0, 0, 960, 480);
+    c.fillStyle = '#29323d';
+    c.fillRect(0, 0, 960, 62);
+    ['#ff796d', '#efbe60', '#68cb87'].forEach((color, i) => dot(c, 34 + 28 * i, 31, 8, color));
+    icon(c, branch, 360, 18, 25, dim);
+    label(c, 'atlas-web  /  main', 399, 32, 23, '#d7e1ed', 600);
+    label(c, 'Pipeline #842', 32, 107, 36, ink, 700);
+    icon(c, timer, 768, 91, 31, dim);
+    const clock = '00:' + Math.floor(t).toString().padStart(2, '0') + '.' + Math.floor(t * 10) % 10;
+    label(c, clock, 928, 107, 26, ink, 500, 'right', mono);
+
+    const progress = t / window.Timing.duration;
+    const passed = Math.floor(72 + progress * 221);
+    job(c, t, 0, 'Build assets', 'Cache miss', Math.floor(34 + progress * 65));
+    job(c, t, 1, 'Run tests', 'Retry', Math.floor(passed / 3));
+
+    const cpu = Math.round(32 + 40 * (load(t) + load(t + 4)) / 2);
+    const memory = (2.2 + progress * 0.6 + 0.22 * load(t)).toFixed(1);
+    const stats = [['Tests passed', passed + ' / 300'], ['CPU', cpu + '%'], ['Memory', memory + ' GB']];
+    stats.forEach(([name, value], i) => {
+      const x = [38, 402, 666][i];
+      if (i) box(c, x - 38, 405, 2, 32, 1, '#38424f');
+      label(c, name, x, 422, 23, dim);
+      label(c, value, [326, 586, 922][i], 422, 24, ink, 600, 'right', mono);
+    });
+    c.restore();
+  }
+
+  function timeline(canvas, t, snapshot, isDemo) {
+    const c = canvas.getContext('2d');
+    c.save();
+    c.setTransform(canvas.width / 960, 0, 0, canvas.height / 92, 0, 0);
+    c.clearRect(0, 0, 960, 92);
+    const duration = window.Timing.duration;
+    const left = Math.max(0, t - duration), right = left + duration;
+    const x = time => 28 + (time - left) * 904 / duration;
+    const band = (start, end, fill) => {
+      const lo = x(Math.max(start, left)), hi = x(Math.min(end, right));
+      if (hi > lo) {
+        c.fillStyle = fill;
+        c.fillRect(lo, 12, hi - lo, 38);
+      }
+    };
+    box(c, 22, 12, 916, 38, 7, '#252e35');
+    if (snapshot) band(snapshot.start, snapshot.end, '#305e54');
+    if (isDemo) {
+      for (const event of window.Timing.events) {
+        for (let offset = Math.floor(left / duration) * duration; offset < right; offset += duration) {
+          band(offset + event.start, offset + event.end, '#e7a748');
+        }
+      }
+    }
+    for (let s = Math.ceil(left / 2) * 2; s <= right; s += 2) {
+      const stamp = right < 60 ? s + 's' : Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2);
+      box(c, x(s) - 1, 51, 2, 7, 1, '#697982');
+      const half = stamp.length * 6.6;
+      label(c, stamp, Math.max(half, Math.min(960 - half, x(s))), 75, 21, dim, 500, 'center', mono);
+    }
+    const samples = snapshot?.samples ?? [];
+    const gap = samples.length > 1 ? x(samples[1]) - x(samples[0]) : 14;
+    const radius = Math.max(1.4, Math.min(6, gap * 0.37));
+    for (const sample of samples) {
+      if (sample < left || sample > right) continue;
+      dot(c, x(sample), 31, radius + 1.6, '#112624');
+      dot(c, x(sample), 31, radius, mint);
+    }
+    const head = x(t);
+    box(c, head - 2, 6, 4, 50, 2, '#ffffff');
+    c.beginPath();
+    c.moveTo(head - 9, 2);
+    c.lineTo(head + 9, 2);
+    c.lineTo(head, 13);
+    c.closePath();
+    c.fillStyle = '#ffffff';
+    c.fill();
+    c.restore();
+  }
+
+  // Guide cues come from the first submitted clip containing each labelled event.
+  // Use the replay clock for every transition, including cursor history on seeks.
+  function cues(cfg) {
+    const names = ['Build assets', 'Run tests'], warnings = ['Cache miss', 'Retry'];
+    const found = [];
+    for (let end = 0; end < Timing.duration; end += cfg.interval) {
+      const { samples } = Timing.at(cfg, end);
+      Timing.events.forEach((event, row) => {
+        if (found.some(v => v.row === row)) return;
+        const frame = samples.find(s => s >= event.start && s < event.end);
+        if (frame !== undefined) {
+          found.push({ at:end, frame, row, name:names[row], warning:warnings[row] });
+        }
+      });
+    }
+    return found;
+  }
+
+  const ease = n => {
+    const x = Math.min(1, Math.max(0, n));
+    return x * x * (3 - 2 * x);
+  };
+  const pointer = new Path2D('M0 0L3 34L12 26L19 41L26 38L19 23L31 22Z');
+  function position(t, cue, reduced) {
+    const age = cue ? t - cue.at : -1;
+    const lock = reduced ? Number(age >= 0 && age < 3) :
+      ease(age / .49) * ease((3.4 - age) / .55);
+    if (reduced) t = 0;
+    const x = 434 + 115 * Math.cos(t * 1.15);
+    const y = 91 + 12 * Math.sin(t * 2.3);
+    return {
+      x:x + (655 - x) * lock + 58 * Math.sin(lock * Math.PI),
+      y:y + ((cue?.row ? 320 : 202) - y) * lock,
+      angle: -.3 + .4 * lock
+    };
+  }
+  function guide(canvas, t, cue, reduced) {
+    const c = canvas.getContext('2d');
+    c.clearRect(0, 0, 960, 480);
+    c.save();
+    c.lineCap = c.lineJoin = 'round';
+    const age = cue ? t - cue.at : -1;
+    const alpha = reduced ? Number(age >= 0 && age < 3) :
+      ease(age / .3) * ease((3.1 - age) / .4);
+    if (alpha > 0) {
+      const y = cue.row ? 320 : 202;
+      const reveal = reduced ? 1 : ease((age - .18) / .68);
+      c.save();
+      c.globalAlpha = alpha;
+      // Trace both halves of the real row perimeter from the status end.
+      c.shadowColor = '#29ffae';
+      c.shadowBlur = 11;
+      c.strokeStyle = '#63ffc3';
+      c.lineWidth = 3.5;
+      c.setLineDash([1030 * reveal, 1050]);
+      for (const sign of [-1,1]) {
+        const edge = y + 55 * sign;
+        c.beginPath();
+        c.moveTo(936, y);
+        c.arcTo(936, edge, 916, edge, 20);
+        c.arcTo(24, edge, 24, y, 20);
+        c.lineTo(24, y);
+        c.stroke();
+      }
+      c.setLineDash([]);
+      c.shadowBlur = 0;
+      if (reveal > 0 && reveal < 1) {
+        const x = 936 - reveal * 912;
+        const beam = c.createLinearGradient(x,0,x + 150,0);
+        beam.addColorStop(0,'#80ffdd44');
+        beam.addColorStop(1,'#80ffdd00');
+        c.fillStyle = beam;
+        c.fillRect(x,y - 50,Math.min(150,932 - x),100);
+      }
+      const settle = reduced ? 1 : ease((age - .43) / .25);
+      if (settle > 0) {
+        c.globalAlpha = alpha * settle;
+        // Route the leader down the gutter between the graph and status pill.
+        const bottom = 125 - 8 * (1 - settle);
+        c.strokeStyle = '#7ffad0';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(640,bottom);
+        c.quadraticCurveTo(655,bottom,655,bottom+14);
+        c.lineTo(655,y);
+        c.stroke();
+        c.shadowBlur = 15;
+        c.shadowColor = '#31f7aa40';
+        box(c,322,bottom-44,356,47,16,'#96ffda');
+        c.shadowBlur = 0;
+        icon(c, alert, 338, bottom-33, 25, '#093429');
+        label(c, cue.warning, 373, bottom-19, 24, '#093429', 700);
+        label(c, cue.frame.toFixed(2)+' s', 660, bottom-19, 22, '#093429', 600, 'right', mono);
+        if (!reduced) {
+          const wave = ((age - .43) % 1.1) / 1.1;
+          c.globalAlpha *= 1-wave;
+          c.beginPath();
+          c.arc(655,y,7+wave*21,0,tau);
+          c.stroke();
+        }
+      }
+      c.restore();
+    }
+    const pos = position(t,cue,reduced);
+    if (!reduced) {
+      // Taper the trail in screen coordinates, independent of display frame rate.
+      for (let i = 15; i > 0; --i) {
+        const p = position(t - i / 84, cue, false);
+        const weight = 1 - i/16;
+        c.globalAlpha = .24 * weight;
+        dot(c,p.x,p.y,5 * weight,'#70ffcc');
+      }
+    }
+    c.globalAlpha = 1;
+    c.translate(pos.x,pos.y);
+    c.rotate(pos.angle);
+    c.shadowColor = '#13efa7';
+    c.shadowBlur = 15;
+    c.fillStyle = '#37efac';
+    c.fill(pointer);
+    c.strokeStyle = '#d7fff2';
+    c.lineWidth = 2.5;
+    c.shadowBlur = 4;
+    c.stroke(pointer);
+    c.restore();
+  }
+  window.Scene = { draw, timeline, cues, guide };
+})();
+</script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const schema = [
+    ['capture','Capture rate',5,60,1,30,'FPS','How often the screen is recorded.'],
+    ['model','Model sampling',1,12,1,2,'FPS','How many frames per second to keep.'],
+    ['window','Video window',1,8,.5,4,'s','How far back each clip looks.'],
+    ['interval','Update interval',.25,4,.25,1,'s','How often a new clip is submitted.']
+  ];
+  const defaults = Object.fromEntries(schema.map(([key,,,,,initial]) => [key,initial]));
+  const storageKey = 'sea-dive.timing.v1';
+  const cfg = {...defaults};
+  let saved = {...defaults};
+  try {
+    const state = JSON.parse(localStorage.getItem(storageKey));
+    for (const [key,,min,max,step] of schema) {
+      for (const [source,target] of [[state?.current,cfg],[state?.saved,saved]]) {
+        const n = source?.[key];
+        if (Number.isFinite(n) && n>=min && n<=max && Number.isInteger((n-min)/step)) target[key]=n;
+      }
+    }
+  } catch { /* Private browsers can disable storage. */ }
+  let custom = null, pending = null, time = 0, duration = Timing.duration;
+  let running = false, last = 0, sampleView = false, lastFrame = -1, pendingSeek = null, noticeTimer;
+  const scene = $('scene'), timeline = $('timeline'), scrub = $('scrub');
+  const ctx = scene.getContext('2d');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const preview = scene.closest('.preview');
+  let guideEnabled = true, cues = [];
+
+  function updateGuide() {
+    const hidden = !!custom || !guideEnabled;
+    $('overlay').hidden = $('guideBar').hidden = hidden;
+    $('guide').hidden = !!custom;
+    const cue = cues.findLast(item => item.at <= time);
+    const active = !!cue && time - cue.at < 3;
+    preview.classList.toggle('tracking',!hidden && active);
+    if (hidden) return;
+    Scene.guide($('overlay'),time,cue,motion.matches);
+    const pulse = motion.matches ? .5 : (time % 1.7) / 1.7;
+    $('pulse').setAttribute('r',5 + 5 * pulse);
+    $('pulse').setAttribute('opacity',1-pulse);
+    const description = active ? cue.name+' · '+cue.warning+' at '+cue.frame.toFixed(2)+' s' :
+      cues.length ? 'Watching for sampled warnings' : 'No warnings sampled with these settings';
+    if ($('guideText').textContent!==description) $('guideText').textContent=description;
+  }
+  $('guide').onclick=()=>{
+    guideEnabled=!guideEnabled;
+    $('guide').setAttribute('aria-pressed', guideEnabled);
+    updateGuide();
+  };
+  $('cue').onclick=()=>{
+    const cue=cues.find(item => item.at > time) || cues[0];
+    if (!cue) return;
+    time=cue.at + (motion.matches ? 0 : .01);
+    paint();
+    play(!motion.matches);
+  };
+  motion.addEventListener('change',()=>{
+    if (motion.matches) play(false);
+    updateGuide();
+  });
+  function announce(message) {
+    $('notice').textContent = message;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => $('notice').textContent='',3000);
+  }
+  function fill(el) {
+    el.style.setProperty('--fill', 100*(el.value-el.min)/(el.max-el.min)+'%');
+  }
+  for (const [key,label,min,max,step,,unit,help] of schema) {
+    const div = document.createElement('div');
+    div.className='control';
+    div.innerHTML = '<div class="flex split"><label for="'+key+'">'+label+'</label><output for="'+key+'" id="'+key+'Value"></output></div>'+
+      '<p id="'+key+'Help">'+help+'</p><input type="range" id="'+key+'" min="'+min+'" max="'+max+'" step="'+step+'" aria-describedby="'+key+'Help">'+
+      '<div class="scale flex split"><span>'+min+' '+unit+'</span><span>'+max+' '+unit+'</span></div>';
+    $('controls').append(div);
+    $(key).oninput = () => { cfg[key]=$(key).valueAsNumber; refresh(); };
+  }
+  function score(id,c) {
+    const stats = Timing.analyze(c);
+    const values = [c.capture+' / '+c.model+' FPS',c.window+' / '+c.interval+' s',
+      custom ? '—' : stats.hits+' / 2',Number(stats.fps.toFixed(2))+' / s',
+      custom || stats.delayMs===null ? '—' : stats.delayMs+' ms'];
+    const row = $(id);
+    row.innerHTML = id==='saved' ? '<td><span class="badge">A</span>Saved</td>' : '<td><span class="badge">B</span>Current</td>';
+    values.forEach((v,i) => {
+      const cell = row.insertCell();
+      cell.dataset.label = document.querySelectorAll('thead th')[i+1].textContent;
+      cell.textContent=v;
+    });
+  }
+  function refresh(persist=true) {
+    cues = custom ? [] : Scene.cues(cfg);
+    $('cue').hidden = !cues.length;
+    $('cue').querySelector('span').textContent = cues.length > 1 ? 'Next cue' : 'Show cue';
+    for (const [key,,,,,,unit] of schema) {
+      $(key).value=cfg[key];
+      $(key+'Value').textContent=cfg[key]+' '+unit;
+      $(key).setAttribute('aria-valuetext',cfg[key]+' '+unit);
+      fill($(key));
+    }
+    const notes = [];
+    if (cfg.model>cfg.capture) notes.push('Unique samples are capped at '+cfg.capture+' FPS by capture.');
+    if (cfg.interval>cfg.window) notes.push((cfg.interval-cfg.window)+' s gaps between clips may hide events.');
+    $('hint').classList.toggle('warn',!!notes.length);
+    $('hint').textContent = notes.join(' ') || (cfg.window===cfg.interval
+      ? 'Consecutive clips meet without gaps or overlap.'
+      : 'Consecutive clips overlap by '+(cfg.window-cfg.interval)+' s.');
+    $('comparison').textContent = custom ? 'Local video has no labelled warnings. Only estimated frame volume is available.'
+      : 'Timing simulation on the same 12-second demo. Model inference is excluded.';
+    score('saved',saved);
+    score('current',cfg);
+    if (persist) {
+      try { localStorage.setItem(storageKey,JSON.stringify({current:cfg,saved})); }
+      catch { announce('Session only'); }
+    }
+    paint();
+  }
+  $('save').onclick = () => { saved={...cfg}; announce('Saved as A'); refresh(); };
+  $('restore').onclick = () => { Object.assign(cfg,saved); refresh(); announce('Restored A'); };
+  $('reset').onclick = () => { Object.assign(cfg,defaults); refresh(); announce('Defaults restored'); };
+  $('export').onclick = () => {
+    const blob=new Blob([JSON.stringify({version:1,...cfg},null,2)+'\n'],{type:'application/json'});
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(blob);
+    link.download='sea-dive-settings.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href),5000);
+  };
+
+  function clock(t) {
+    return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+  }
+  function drawVideo(v) {
+    if (v!==custom || v.readyState<2) return;
+    const ratio=Math.min(scene.width/v.videoWidth,scene.height/v.videoHeight);
+    const w=v.videoWidth*ratio,h=v.videoHeight*ratio;
+    ctx.fillStyle='#090b0e';
+    ctx.fillRect(0,0,scene.width,scene.height);
+    ctx.drawImage(v,(scene.width-w)/2,(scene.height-h)/2,w,h);
+  }
+  function paint() {
+    const snapshot=Timing.at(cfg,time);
+    const frame=sampleView ? snapshot.samples.at(-1) : snapshot.captureTime;
+    // Keep one seek in flight. When it completes, use the latest position.
+    if (frame!==lastFrame && pendingSeek===null) {
+      if (!custom) {
+        Scene.draw(scene,frame);
+        lastFrame=frame;
+      } else if (Math.abs(custom.currentTime-frame)<.0001) {
+        drawVideo(custom);
+        lastFrame=frame;
+      } else {
+        pendingSeek=frame;
+        custom.currentTime=frame;
+      }
+    }
+    const count=snapshot.samples.length;
+    const clip='Clip '+snapshot.start.toFixed(2)+'–'+snapshot.end.toFixed(2)+' s · '+count+(count===1?' frame':' frames');
+    if ($('clipInfo').textContent!==clip) $('clipInfo').textContent=clip;
+    Scene.timeline(timeline,time,snapshot,!custom);
+    updateGuide();
+    scrub.value=time;
+    fill(scrub);
+    const ticks=Math.floor(time*100+1e-8);
+    const stamp=clock(ticks/100)+'.'+String(ticks%100).padStart(2,'0')+' / '+clock(duration);
+    if ($('clock').textContent!==stamp) $('clock').textContent=stamp;
+    scrub.setAttribute('aria-valuetext',time.toFixed(2)+' seconds');
+  }
+  function tick(now) {
+    if (!running) return;
+    time=(time+Math.max(0,now-last)/1000)%duration;
+    last=now;
+    paint();
+    request=requestAnimationFrame(tick);
+  }
+  let request;
+  function play(on) {
+    cancelAnimationFrame(request);
+    running=on;
+    $('icon').setAttribute('d',on?'M5 4h5v16H5zm9 0h5v16h-5z':'M6 3l14 9L6 21z');
+    $('play').setAttribute('aria-label',on?'Pause':'Play');
+    $('play').title=on?'Pause':'Play';
+    last=performance.now();
+    if (on) request=requestAnimationFrame(tick);
+  }
+  $('play').onclick=()=>play(!running);
+  $('replay').onclick=()=>{time=0; paint(); play(true);};
+  scrub.oninput=()=>{play(false); time=scrub.valueAsNumber; paint();};
+  function view(samples) {
+    sampleView=samples;
+    $('sampleView').setAttribute('aria-pressed',samples);
+    $('captureView').setAttribute('aria-pressed',!samples);
+    paint();
+  }
+  $('captureView').onclick=()=>view(false);
+  $('sampleView').onclick=()=>view(true);
+  function release(v) {
+    if (!v) return;
+    v.onseeked=v.onerror=v.onloadeddata=null;
+    URL.revokeObjectURL(v.src);
+    v.removeAttribute('src');
+    v.load();
+  }
+  function switchSource(v,label) {
+    if (pending && v!==pending) release(pending);
+    pending=null;
+    release(custom);
+    custom=v;
+    time=0;
+    duration=v?v.duration:Timing.duration;
+    scrub.max=duration;
+    lastFrame=-1;
+    pendingSeek=null;
+    $('source').textContent=label;
+    $('source').title=label;
+    $('demo').hidden=!v;
+    $('warningKey').hidden=!!v;
+    $('error').hidden=true;
+    refresh(false);
+    play(true);
+  }
+  $('load').onclick=()=>$('file').click();
+  $('demo').onclick=()=>switchSource(null,'Build pipeline · Demo');
+  $('file').onchange=()=>{
+    const file=$('file').files[0];
+    if (!file) return;
+    $('file').value='';
+    release(pending);
+    const v=pending=document.createElement('video');
+    v.muted=true;
+    v.playsInline=true;
+    v.preload='auto';
+    v.onerror=()=>{
+      if (pending===v) {pending=null;release(v);}
+      else if (custom===v) switchSource(null,'Build pipeline · Demo');
+      else return;
+      $('error').textContent='Unable to decode this video. Choose a playable local file.';
+      $('error').hidden=false;
+    };
+    v.onloadeddata=()=>{
+      if (v!==pending) return;
+      if (!Number.isFinite(v.duration) || v.duration<=0 || !v.videoWidth) return v.onerror();
+      v.onseeked=()=>{
+        if (v!==custom) return;
+        lastFrame=pendingSeek;
+        pendingSeek=null;
+        drawVideo(v);
+        paint();
+      };
+      switchSource(v,file.name);
+    };
+    v.src=URL.createObjectURL(file);
+  };
+  refresh(false);
+  play(!motion.matches);
+})();
+</script>
+</body>
+</html>

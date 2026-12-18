@@ -1,0 +1,24 @@
+name: macOS
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check replay timing
+        run: node --test tools/live-tuning.test.cjs
+      - name: Build the offline demo apps
+        run: ./mac/demo.sh --build-only
+      - name: Test and package the Mac app
+        run: ./mac/validate.sh

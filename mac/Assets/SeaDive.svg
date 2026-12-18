@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="mint" x2="0.4" y2="1">
+      <stop stop-color="#b8ffe4"/><stop offset=".44" stop-color="#5defba"/><stop offset="1" stop-color="#12af89"/>
+    </linearGradient>
+    <linearGradient id="ink" x2="0.25" y2="1">
+      <stop stop-color="#183e3e"/><stop offset="1" stop-color="#052427"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#efffff"/><stop offset="1" stop-color="#068277"/>
+    </linearGradient>
+    <path id="tile" d="M512 98C702 98 783 98 848 163C913 228 913 310 913 500C913 690 913 772 848 837C783 902 702 902 512 902C322 902 241 902 176 837C111 772 111 690 111 500C111 310 111 228 176 163C241 98 322 98 512 98Z"/>
+    <filter id="shadow" x="-.2" y="-.2" width="1.4" height="1.4">
+      <feGaussianBlur stdDeviation="19"/>
+    </filter>
+    <path id="chevrons" d="M273 309L512 444L751 309M273 513L512 648L751 513" fill="none" stroke-linejoin="round" stroke-width="84" stroke-linecap="round"/>
+  </defs>
+  <use href="#tile" transform="translate(0,22)" fill="#020a16" opacity=".35" filter="url(#shadow)"/>
+  <use href="#tile" fill="url(#mint)" stroke="url(#rim)" stroke-width="9"/>
+  <use href="#chevrons" transform="translate(0,14)" stroke="#b6ffe0" opacity=".62"/>
+  <use href="#chevrons" transform="translate(0,8)" stroke="url(#ink)"/>
+</svg>
